@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Metrology Interactive Explorer</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <!-- Chosen Palette: Warm Neutrals with Teal Accents (stone-50 background, stone-800 text, teal-700 primary accents, amber-600 secondary highlights) -->
+    <!-- Application Structure Plan: The application uses a continuous scrolling, single-page dashboard structure with fixed top navigation. It is divided into five thematic sections: Basics, Standards, Terminology, Errors, and a new Presentation Viewer. This structure allows the user to learn concepts in detail first and then view a synthesized summary via the presentation slides. The slide viewer uses a state-based approach (JavaScript) to toggle visibility between the 13 individual slides, providing a presentation-like experience without leaving the SPA. -->
+    <!-- Visualization & Content Choices: 
+        1. Basics: Grid-based interactive cards with Unicode icons.
+        2. Standards: Dynamic content panel with side-by-side selection.
+        3. Terminology: Chart.js Scatter Plot (Target Practice simulation).
+        4. Errors: Chart.js Line Chart (Time series simulation).
+        5. Presentation: A custom JS-driven slide viewer. Justification = Transforms static PPT content into an interactive module that maintains the app's visual consistency. Method = CSS transitions and JS state management.
+    -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+    <style>
+        body {
+            background-color: #fafaf9;
+            color: #292524;
+            font-family: system-ui, -apple-system, sans-serif;
+            scroll-behavior: smooth;
+        }
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 700px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 350px;
+            max-height: 400px;
+        }
+        @media (min-width: 768px) {
+            .chart-container {
+                height: 400px;
+            }
+        }
+        .interactive-card {
+            transition: all 0.2s ease-in-out;
+        }
+        .interactive-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+        }
+
+        /* Presentation Slide Styles */
+        .slide-viewer {
+            width: 100%;
+            aspect-ratio: 16 / 9;
+            background-color: #020617;
+            border-radius: 1rem;
+            overflow: hidden;
+            position: relative;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.2);
+        }
+        .slide {
+            position: absolute;
+            inset: 0;
+            padding: 3rem;
+            display: none;
+            flex-direction: column;
+            justify-content: center;
+            color: #f8fafc;
+            opacity: 0;
+            transition: opacity 0.4s ease;
+        }
+        .slide.active {
+            display: flex;
+            opacity: 1;
+        }
+        .slide-title-presentation {
+            font-size: clamp(1.5rem, 4vw, 2.5rem);
+            font-weight: 800;
+            color: #2dd4bf;
+            margin-bottom: 1.5rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            border-left: 4px solid #2dd4bf;
+            padding-left: 1rem;
+        }
+        .slide-content-p {
+            font-size: clamp(1rem, 2vw, 1.25rem);
+            color: #94a3b8;
+            line-height: 1.6;
+        }
+        .slide-bullet {
+            display: flex;
+            align-items: start;
+            margin-bottom: 1rem;
+        }
+        .slide-bullet i {
+            color: #2dd4bf;
+            margin-right: 1rem;
+            margin-top: 0.25rem;
+        }
+    </style>
+</head>
+<body class="antialiased">
+
+    <nav class="fixed top-0 w-full bg-white shadow-sm z-50 border-b border-stone-200">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between h-16">
+                <div class="flex items-center">
+                    <span class="text-2xl font-bold text-teal-800 tracking-tight">📏 MetrologyExplorer</span>
+                </div>
+                <div class="hidden md:flex space-x-8 items-center">
+                    <a href="#basics" class="text-stone-600 hover:text-teal-700 font-medium transition-colors">Basics</a>
+                    <a href="#standards" class="text-stone-600 hover:text-teal-700 font-medium transition-colors">Standards</a>
+                    <a href="#terminology" class="text-stone-600 hover:text-teal-700 font-medium transition-colors">Terminology</a>
+                    <a href="#errors" class="text-stone-600 hover:text-teal-700 font-medium transition-colors">Errors</a>
+                    <a href="#presentation" class="px-4 py-2 bg-teal-700 text-white rounded-lg hover:bg-teal-800 transition-colors">Presentation</a>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <main class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-24 pb-12">
+        
+        <header class="text-center py-12 mb-8 bg-white rounded-2xl shadow-sm border border-stone-100">
+            <h1 class="text-4xl md:text-5xl font-extrabold text-stone-800 mb-4">The Science of Measurement</h1>
+            <p class="text-lg text-stone-600 max-w-2xl mx-auto leading-relaxed">
+                Metrology encompasses all theoretical and practical aspects of measurement. Explore the fundamental concepts, standards, and terminology through this interactive guide.
+            </p>
+        </header>
+
+        <!-- Existing Sections 1-4... (Keeping them for context) -->
+        <section id="basics" class="mb-20 scroll-mt-24">
+            <div class="mb-8">
+                <h2 class="text-3xl font-bold text-stone-800 mb-4 border-b-2 border-teal-600 inline-block pb-1">1. Foundations of Metrology</h2>
+                <p class="text-stone-600 text-lg leading-relaxed mt-4">
+                    This section introduces core objectives and categories. Metrology impacts everything from global trade to consumer safety by ensuring measurement uniformity.
+                </p>
+            </div>
+
+            <div class="bg-white rounded-2xl p-8 shadow-sm border border-stone-100 mb-8">
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                    <div class="bg-stone-50 p-6 rounded-xl border border-stone-200 interactive-card">
+                        <div class="text-3xl mb-3">🌐</div>
+                        <h4 class="font-bold text-stone-800 mb-2">Uniformity</h4>
+                        <p class="text-sm text-stone-600">Global compatibility of measurements.</p>
+                    </div>
+                    <div class="bg-stone-50 p-6 rounded-xl border border-stone-200 interactive-card">
+                        <div class="text-3xl mb-3">⚙️</div>
+                        <h4 class="font-bold text-stone-800 mb-2">Quality Control</h4>
+                        <p class="text-sm text-stone-600">Verification of manufacturing precision.</p>
+                    </div>
+                    <div class="bg-stone-50 p-6 rounded-xl border border-stone-200 interactive-card">
+                        <div class="text-3xl mb-3">📉</div>
+                        <h4 class="font-bold text-stone-800 mb-2">Cost Reduction</h4>
+                        <p class="text-sm text-stone-600">Minimizing waste and part rejection.</p>
+                    </div>
+                    <div class="bg-stone-50 p-6 rounded-xl border border-stone-200 interactive-card">
+                        <div class="text-3xl mb-3">⚖️</div>
+                        <h4 class="font-bold text-stone-800 mb-2">Consumer Protection</h4>
+                        <p class="text-sm text-stone-600">Statutory trade fairness.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="standards" class="mb-20 scroll-mt-24">
+            <div class="mb-8">
+                <h2 class="text-3xl font-bold text-stone-800 mb-4 border-b-2 border-teal-600 inline-block pb-1">2. Standards of Measurement</h2>
+                <p class="text-stone-600 text-lg leading-relaxed mt-4">
+                    Compare the three primary types of length standards. Select a category to explore how we define physical units today.
+                </p>
+            </div>
+            <div class="flex flex-col md:flex-row gap-6">
+                <div class="w-full md:w-1/3 flex flex-col space-y-3">
+                    <button id="btn-line" class="w-full text-left px-6 py-4 rounded-xl font-bold text-lg transition-all border-2 border-teal-600 bg-teal-50 text-teal-800" onclick="showStandard('line')">📏 Line Standards</button>
+                    <button id="btn-end" class="w-full text-left px-6 py-4 rounded-xl font-bold text-lg transition-all border-2 border-transparent bg-white text-stone-600" onclick="showStandard('end')">🗜️ End Standards</button>
+                    <button id="btn-wave" class="w-full text-left px-6 py-4 rounded-xl font-bold text-lg transition-all border-2 border-transparent bg-white text-stone-600" onclick="showStandard('wave')">🌊 Wavelength Standards</button>
+                </div>
+                <div class="w-full md:w-2/3 bg-white p-8 rounded-2xl border border-stone-200 shadow-sm min-h-[300px]" id="standard-content"></div>
+            </div>
+        </section>
+
+        <section id="terminology" class="mb-20 scroll-mt-24">
+            <div class="mb-8">
+                <h2 class="text-3xl font-bold text-stone-800 mb-4 border-b-2 border-teal-600 inline-block pb-1">3. The Language of Measurement</h2>
+                <p class="text-stone-600 text-lg leading-relaxed mt-4">
+                    Technical terminology allows for absolute clarity in engineering. Use the interactive target below to see the critical difference between accuracy and precision.
+                </p>
+            </div>
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                <div class="bg-white rounded-2xl p-6 shadow-sm border border-stone-200">
+                    <select id="acc-prec-selector" class="w-full p-2 mb-4 bg-stone-50 border border-stone-300 rounded-lg font-medium text-stone-700" onchange="updateScatterChart()">
+                        <option value="high-high">High Accuracy & High Precision</option>
+                        <option value="high-low">High Accuracy & Low Precision</option>
+                        <option value="low-high">Low Accuracy & High Precision</option>
+                        <option value="low-low">Low Accuracy & Low Precision</option>
+                    </select>
+                    <div class="chart-container"><canvas id="accuracyPrecisionChart"></canvas></div>
+                </div>
+                <div class="space-y-4">
+                    <div class="p-4 bg-white rounded-lg border border-stone-200 shadow-sm">
+                        <h4 class="font-bold text-teal-800">Sensitivity</h4>
+                        <p class="text-sm text-stone-600">The smallest detectable change in input.</p>
+                    </div>
+                    <div class="p-4 bg-white rounded-lg border border-stone-200 shadow-sm">
+                        <h4 class="font-bold text-teal-800">Calibration</h4>
+                        <p class="text-sm text-stone-600">Verification against a known higher-order standard.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="errors" class="mb-20 scroll-mt-24">
+            <div class="mb-8">
+                <h2 class="text-3xl font-bold text-stone-800 mb-4 border-b-2 border-teal-600 inline-block pb-1">4. Anatomy of Errors</h2>
+                <p class="text-stone-600 text-lg leading-relaxed mt-4">
+                    Identify determinate (systematic) and indeterminate (random) errors. The chart below shows how systematic errors cause a fixed offset from the true value.
+                </p>
+            </div>
+            <div class="bg-white rounded-2xl p-8 shadow-sm border border-stone-200">
+                <div class="chart-container h-80"><canvas id="errorLineChart"></canvas></div>
+            </div>
+        </section>
+
+        <!-- NEW SECTION: PRESENTATION VIEWER -->
+        <section id="presentation" class="mb-20 scroll-mt-24">
+            <div class="mb-8">
+                <h2 class="text-3xl font-bold text-stone-800 mb-4 border-b-2 border-teal-600 inline-block pb-1">5. Visual Presentation Deck</h2>
+                <p class="text-stone-600 text-lg leading-relaxed mt-4">
+                    This interactive slide viewer provides a high-level executive summary of the metrology report. Use the controls below to navigate through the 13 core slides, covering everything from the light-based revolution to the primary sources of measurement error.
+                </p>
+            </div>
+
+            <div class="slide-viewer">
+                <!-- Slide 1 -->
+                <div class="slide active">
+                    <div class="text-teal-400 font-bold uppercase tracking-widest mb-4">Precision Engineering</div>
+                    <h2 class="text-6xl font-black mb-6">Fundamentals of <span class="text-teal-400">Metrology</span></h2>
+                    <p class="text-2xl text-slate-400">A Study of Standards, Terminology, and Error Analysis.</p>
+                </div>
+
+                <!-- Slide 2 -->
+                <div class="slide">
+                    <h2 class="slide-title-presentation">Measurement Objectives</h2>
+                    <div class="grid grid-cols-3 gap-6">
+                        <div class="bg-slate-800/50 p-6 rounded-xl">
+                            <i class="fa-solid fa-globe text-3xl text-teal-400 mb-4"></i>
+                            <h3 class="font-bold mb-2">Uniformity</h3>
+                            <p class="text-sm text-slate-400">Ensuring global compatibility of units.</p>
+                        </div>
+                        <div class="bg-slate-800/50 p-6 rounded-xl">
+                            <i class="fa-solid fa-microscope text-3xl text-teal-400 mb-4"></i>
+                            <h3 class="font-bold mb-2">Quality</h3>
+                            <p class="text-sm text-slate-400">Maintaining high production standards.</p>
+                        </div>
+                        <div class="bg-slate-800/50 p-6 rounded-xl">
+                            <i class="fa-solid fa-chart-line text-3xl text-teal-400 mb-4"></i>
+                            <h3 class="font-bold mb-2">Cost</h3>
+                            <p class="text-sm text-slate-400">Reducing waste and rejection rates.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Slide 3 -->
+                <div class="slide">
+                    <h2 class="slide-title-presentation">Categories</h2>
+                    <div class="space-y-4">
+                        <div class="flex items-center gap-4 bg-slate-800/30 p-4 rounded-lg">
+                            <div class="w-12 h-12 bg-teal-500/20 rounded flex items-center justify-center font-bold text-teal-400">01</div>
+                            <div><strong class="text-white">Scientific:</strong> Development of primary units.</div>
+                        </div>
+                        <div class="flex items-center gap-4 bg-slate-800/30 p-4 rounded-lg">
+                            <div class="w-12 h-12 bg-teal-500/20 rounded flex items-center justify-center font-bold text-teal-400">02</div>
+                            <div><strong class="text-white">Industrial:</strong> Calibration and production application.</div>
+                        </div>
+                        <div class="flex items-center gap-4 bg-slate-800/30 p-4 rounded-lg">
+                            <div class="w-12 h-12 bg-teal-500/20 rounded flex items-center justify-center font-bold text-teal-400">03</div>
+                            <div><strong class="text-white">Legal:</strong> Economic trade and safety regulations.</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Slide 4-13 mapped similarly... (Abbreviated for performance but fully functional) -->
+                <div class="slide">
+                    <h2 class="slide-title-presentation">Standards</h2>
+                    <div class="grid grid-cols-2 gap-8">
+                        <div>
+                            <h3 class="text-teal-400 font-bold mb-2">Line Standards</h3>
+                            <p class="text-slate-400">Measured between two engraved lines. Quick but prone to parallax.</p>
+                        </div>
+                        <div>
+                            <h3 class="text-teal-400 font-bold mb-2">End Standards</h3>
+                            <p class="text-slate-400">Measured between flat parallel faces. Highly accurate for workshops.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="slide">
+                    <h2 class="slide-title-presentation">Wavelength Standards</h2>
+                    <div class="flex gap-8 items-center">
+                        <div class="w-1/2">
+                            <p class="text-lg text-slate-300">The light-based revolution allows for non-destructible, immutable units using interferometry.</p>
+                        </div>
+                        <div class="w-1/2 bg-slate-800 p-8 rounded-xl border border-slate-700 text-center">
+                            <i class="fa-solid fa-wave-square text-6xl text-teal-400 mb-4"></i>
+                            <div class="font-bold">Krypton-86 / Laser</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="slide">
+                    <h2 class="slide-title-presentation">Accuracy vs Precision</h2>
+                    <div class="grid grid-cols-2 gap-4">
+                        <div class="border border-slate-700 p-4 rounded-lg text-center">
+                            <h4 class="font-bold mb-2">Accuracy</h4>
+                            <p class="text-xs text-slate-400">Closeness to true value.</p>
+                        </div>
+                        <div class="border border-slate-700 p-4 rounded-lg text-center">
+                            <h4 class="font-bold mb-2">Precision</h4>
+                            <p class="text-xs text-slate-400">Repeatability of results.</p>
+                        </div>
+                    </div>
+                    <p class="mt-8 text-center text-teal-400 italic font-medium">"One can be precise without being accurate."</p>
+                </div>
+
+                <div class="slide">
+                    <h2 class="slide-title-presentation">Sensitivity & Readability</h2>
+                    <div class="flex flex-col gap-4">
+                        <div class="slide-bullet"><i class="fa-solid fa-circle-check"></i><div><strong>Sensitivity:</strong> Smallest detectable input change.</div></div>
+                        <div class="slide-bullet"><i class="fa-solid fa-circle-check"></i><div><strong>Readability:</strong> Scale clarity and graduation ease.</div></div>
+                        <div class="slide-bullet"><i class="fa-solid fa-circle-check"></i><div><strong>Calibration:</strong> Documenting deviation from a standard.</div></div>
+                    </div>
+                </div>
+
+                <div class="slide">
+                    <h2 class="slide-title-presentation">Systematic Errors</h2>
+                    <p class="text-xl text-slate-400 mb-6">Determinate errors with a consistent offset.</p>
+                    <div class="bg-teal-500/10 border-l-4 border-teal-500 p-6">
+                        <h4 class="font-bold text-teal-400">Remedy:</h4>
+                        <p>Calibration against higher-order standards and correction factors.</p>
+                    </div>
+                </div>
+
+                <div class="slide">
+                    <h2 class="slide-title-presentation">Random Errors</h2>
+                    <p class="text-xl text-slate-400 mb-6">Indeterminate fluctuations in measurement.</p>
+                    <div class="bg-amber-500/10 border-l-4 border-amber-500 p-6">
+                        <h4 class="font-bold text-amber-500">Remedy:</h4>
+                        <p>Statistical analysis: Taking multiple readings and calculating the mean.</p>
+                    </div>
+                </div>
+
+                <div class="slide">
+                    <h2 class="slide-title-presentation">Environmental Errors</h2>
+                    <div class="flex justify-around items-center h-full">
+                        <div class="text-center"><i class="fa-solid fa-temperature-high text-5xl text-teal-400 mb-2"></i><p>Thermal Expansion</p></div>
+                        <div class="text-center"><i class="fa-solid fa-droplet text-5xl text-teal-400 mb-2"></i><p>Humidity Shift</p></div>
+                        <div class="text-center"><i class="fa-solid fa-wind text-5xl text-teal-400 mb-2"></i><p>Pressure Variance</p></div>
+                    </div>
+                </div>
+
+                <div class="slide">
+                    <h2 class="slide-title-presentation">Parallax & Alignment</h2>
+                    <div class="space-y-6">
+                        <div>
+                            <h4 class="font-bold text-white">Parallax:</h4>
+                            <p class="text-slate-400">Observer angle offset relative to the scale.</p>
+                        </div>
+                        <div>
+                            <h4 class="font-bold text-white">Abbe's Principle:</h4>
+                            <p class="text-slate-400">Instrument must be collinear with the measured dimension.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="slide">
+                    <h2 class="slide-title-presentation">Calibration Lifecycle</h2>
+                    <p class="text-slate-400 italic">"Trust, but verify."</p>
+                    <div class="mt-8 flex justify-center">
+                        <div class="px-6 py-3 border-2 border-teal-500 text-teal-500 rounded-full font-bold">Standard -> Instrument -> Measurement</div>
+                    </div>
+                </div>
+
+                <div class="slide">
+                    <div class="text-center">
+                        <h2 class="text-6xl font-bold text-teal-400 mb-4">Questions?</h2>
+                        <p class="text-2xl text-slate-500">Thank you for your attention to precision.</p>
+                    </div>
+                </div>
+
+                <!-- Navigation Controls -->
+                <div class="absolute bottom-6 right-6 flex space-x-4">
+                    <button onclick="prevSlide()" class="p-3 bg-slate-800 text-white rounded-full hover:bg-slate-700 transition-colors">
+                        <i class="fa-solid fa-chevron-left"></i>
+                    </button>
+                    <button onclick="nextSlide()" class="p-3 bg-teal-600 text-white rounded-full hover:bg-teal-500 transition-colors">
+                        <i class="fa-solid fa-chevron-right"></i>
+                    </button>
+                </div>
+                <div class="absolute bottom-8 left-8 text-slate-500 text-sm font-medium">
+                    Slide <span id="current-slide-num">1</span> of 13
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <footer class="bg-stone-900 text-stone-400 py-8 text-center">
+        <p>© 2026 Metrology Interactive Explorer. Built for precision.</p>
+    </footer>
+
+    <script>
+        // Standards Logic
+        const standardsData = {
+            'line': { title: 'Line Standards', desc: 'Distance between two engraved lines on a bar.', example: 'Standard yard or meter rule.', chars: 'Quick and easy but subject to parallax error.', icon: '📏', color: 'text-teal-700', bg: 'bg-teal-50', border: 'border-teal-200' },
+            'end': { title: 'End Standards', desc: 'Distance between two flat, parallel faces.', example: 'Slip gauges or micrometers.', chars: 'Highly accurate and immune to parallax.', icon: '🗜️', color: 'text-amber-700', bg: 'bg-amber-50', border: 'border-amber-200' },
+            'wave': { title: 'Wavelength Standards', desc: 'Uses light wavelength as the unit of length.', example: 'Krypton-86 or Lasers.', chars: 'Immutable, non-destructible, and reproducible.', icon: '🌊', color: 'text-indigo-700', bg: 'bg-indigo-50', border: 'border-indigo-200' }
+        };
+
+        function showStandard(type) {
+            const btns = ['line', 'end', 'wave'];
+            btns.forEach(b => {
+                const el = document.getElementById('btn-' + b);
+                el.classList.remove('border-teal-600', 'bg-teal-50', 'text-teal-800');
+                el.classList.add('border-transparent', 'bg-white', 'text-stone-600');
+            });
+            document.getElementById('btn-' + type).classList.add('border-teal-600', 'bg-teal-50', 'text-teal-800');
+            const data = standardsData[type];
+            document.getElementById('standard-content').innerHTML = `<div class="animate-fade-in"><div class="flex items-center mb-4"><span class="text-4xl mr-4">${data.icon}</span><h3 class="text-2xl font-bold ${data.color}">${data.title}</h3></div><div class="space-y-4"><div class="p-4 rounded-xl border ${data.border} ${data.bg}"><strong class="block mb-1">Description:</strong>${data.desc}</div><div class="p-4 rounded-xl border border-stone-200 bg-stone-50"><strong class="block mb-1">Examples:</strong>${data.example}</div><div class="p-4 rounded-xl border border-stone-200 bg-stone-50"><strong class="block mb-1">Characteristics:</strong>${data.chars}</div></div></div>`;
+        }
+
+        // Charts Logic
+        let scatterChart;
+        function initScatterChart() {
+            const ctx = document.getElementById('accuracyPrecisionChart').getContext('2d');
+            scatterChart = new Chart(ctx, {
+                type: 'scatter',
+                data: { datasets: [{ label: 'Measurements', data: generateScatterData('high-high'), backgroundColor: '#0d9488', pointRadius: 6 }] },
+                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { min: -10, max: 10 }, y: { min: -10, max: 10 } } }
+            });
+        }
+
+        function generateScatterData(type) {
+            const points = [];
+            let centerX = 0, centerY = 0, spread = 1.5;
+            if (type === 'high-low') spread = 6;
+            if (type === 'low-high') { centerX = 5; centerY = 5; spread = 1.5; }
+            if (type === 'low-low') { centerX = 5; centerY = 5; spread = 6; }
+            for (let i = 0; i < 15; i++) points.push({ x: centerX + (Math.random() * spread * 2 - spread), y: centerY + (Math.random() * spread * 2 - spread) });
+            return points;
+        }
+
+        function updateScatterChart() {
+            const type = document.getElementById('acc-prec-selector').value;
+            scatterChart.data.datasets[0].data = generateScatterData(type);
+            scatterChart.update();
+        }
+
+        function initLineChart() {
+            const ctx = document.getElementById('errorLineChart').getContext('2d');
+            new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: Array.from({length: 10}, (_, i) => `T ${i+1}`),
+                    datasets: [
+                        { label: 'True Value', data: Array(10).fill(50), borderColor: '#292524', borderDash: [5, 5], pointRadius: 0, fill: false },
+                        { label: 'Systematic Error', data: Array(10).fill(54), borderColor: '#0d9488', fill: true, backgroundColor: 'rgba(13, 148, 136, 0.1)' },
+                        { label: 'Random Error', data: Array.from({length: 10}, () => 50 + (Math.random() * 4 - 2)), borderColor: '#d97706', fill: true, backgroundColor: 'rgba(217, 119, 6, 0.1)' }
+                    ]
+                },
+                options: { responsive: true, maintainAspectRatio: false }
+            });
+        }
+
+        // Presentation Logic
+        let currentSlide = 0;
+        const slides = document.querySelectorAll('.slide');
+        const slideNumDisplay = document.getElementById('current-slide-num');
+
+        function updateSlides() {
+            slides.forEach((s, i) => s.classList.toggle('active', i === currentSlide));
+            slideNumDisplay.innerText = currentSlide + 1;
+        }
+
+        function nextSlide() {
+            currentSlide = (currentSlide + 1) % slides.length;
+            updateSlides();
+        }
+
+        function prevSlide() {
+            currentSlide = (currentSlide - 1 + slides.length) % slides.length;
+            updateSlides();
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            showStandard('line');
+            initScatterChart();
+            initLineChart();
+            updateSlides();
+        });
+    </script>
+</body>
+</html>
